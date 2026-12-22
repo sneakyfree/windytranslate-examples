@@ -36,9 +36,14 @@ def main():
     sub = {"subfolder": m["subfolder"]} if m.get("subfolder") else {}
     tok = MarianTokenizer.from_pretrained(m["repo"], **sub)
     model = MarianMTModel.from_pretrained(m["repo"], **sub)
-    batch = tok(sentences(text), return_tensors="pt", padding=True)
-    out = model.generate(**batch, num_beams=4, max_new_tokens=256)
-    print(" ".join(tok.batch_decode(out, skip_special_tokens=True)))
+    for line in text.split("\n"):  # line breaks are kept
+        parts = sentences(line)
+        if not parts:
+            print()
+            continue
+        batch = tok(parts, return_tensors="pt", padding=True)
+        out = model.generate(**batch, num_beams=4, max_new_tokens=256)
+        print(" ".join(tok.batch_decode(out, skip_special_tokens=True)))
     print(f"\n[{m['repo']} · {m.get('licence')} · https://windytranslate.com/models/{m['id']}]", file=sys.stderr)
 
 

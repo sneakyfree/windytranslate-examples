@@ -26,6 +26,7 @@ REPO = os.environ["MODEL_REPO"]
 CT2_DIR = os.environ.get("CT2_DIR", "/models/ct2")
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_CHARS = 5000
+MAX_BYTES = 64 * 1024  # room for MAX_CHARS in any script, JSON escapes included
 
 tokenizer = AutoTokenizer.from_pretrained(os.environ.get("TOKENIZER_DIR", REPO))
 translator = ctranslate2.Translator(CT2_DIR, device="cpu", compute_type="int8",
@@ -59,6 +60,8 @@ def translate(text):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 30  # seconds a silent or slow client may hold a thread
+
     def _send(self, code, body):
         data = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
@@ -78,13 +81,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/translate":
             return self._send(404, {"error": "not found"})
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            text = body["text"]
+            size = int(self.headers.get("Content-Length", 0))
+            if size > MAX_BYTES:
+                self.close_connection = True  # the body is not read
+                return self._send(413, {"error": f"send at most {MAX_BYTES} bytes"})
+            body = json.loads(self.rfile.read(max(size, 0)))
+            text = body.get("text") if isinstance(body, dict) else None
             if not isinstance(text, str) or not text.strip() or len(text) > MAX_CHARS:
                 raise ValueError
-        except (ValueError, KeyError, json.JSONDecodeError):
+        except ValueError:  # also JSON and UTF-8 errors
             return self._send(400, {"error": f"send JSON {{\"text\": \"...\"}} with 1-{MAX_CHARS} characters"})
-        out, n = translate(text)
+        try:
+            out, n = translate(text)
+        except Exception as e:  # the type only: a message can quote the text
+            print(f"translate failed: {type(e).__name__}", flush=True)
+            return self._send(500, {"error": "translation failed"})
         self._send(200, {"translation": out, "model": REPO, "sentences": n})
 
     def log_message(self, fmt, *args):  # no request text in logs

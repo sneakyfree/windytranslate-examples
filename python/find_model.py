@@ -25,10 +25,14 @@ def load(url=MANIFEST):
 
 def candidates(models, src, tgt):
     """Translation models that cover src -> tgt, best measured score first.
-    Unscored models come after scored ones; never treat 'unscored' as good."""
+    Unscored models come after scored ones; never treat 'unscored' as good.
+    Models the catalogue marks as not usable, and copies of another model, are left out."""
+    def covers(codes, one, code):
+        return code.lower() in [str(c).lower() for c in (codes or [one])]
     hits = [m for m in models if m.get("task") == "translation"
-            and src in (m.get("srcLangs") or [m.get("src")])
-            and tgt in (m.get("tgtLangs") or [m.get("tgt")])]
+            and not m.get("defect") and not m.get("duplicateOf")
+            and covers(m.get("srcLangs"), m.get("src"), src)
+            and covers(m.get("tgtLangs"), m.get("tgt"), tgt)]
     def key(m):
         score = (m.get("score") or {}).get("chrf")
         return (score is None, -(score or 0), m.get("multiTarget", False))
@@ -51,7 +55,7 @@ def main():
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--notice", action="store_true")
     a = ap.parse_args()
-    found = candidates(load(), a.src.lower(), a.tgt.lower())
+    found = candidates(load(), a.src, a.tgt)
     if not found:
         sys.exit(f"No model for {a.src} -> {a.tgt}. Browse https://windytranslate.com/languages")
     for m in (found if a.all else found[:1]):

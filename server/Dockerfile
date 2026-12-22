@@ -1,6 +1,6 @@
 # Self-hosted translation server for one Windstorm Labs pair model (CPU, int8).
 #   docker build --build-arg MODEL_REPO=WindyTranslate/translate-en-fr -t wt-en-fr server/
-#   docker run --rm -p 8080:8080 wt-en-fr
+#   docker run --rm -p 127.0.0.1:8080:8080 wt-en-fr
 #   curl -s localhost:8080/translate -H 'Content-Type: application/json' -d '{"text":"Where is the train station?"}'
 FROM python:3.11-slim
 ARG MODEL_REPO=WindyTranslate/translate-tc-big-en-fr
