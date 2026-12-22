@@ -45,7 +45,7 @@ step in your own code.
 
 ```bash
 docker build --build-arg MODEL_REPO=WindyTranslate/translate-tc-big-en-fr -t wt-en-fr server/
-docker run --rm -p 8080:8080 wt-en-fr
+docker run --rm -p 127.0.0.1:8080:8080 wt-en-fr    # this machine only; the server has no sign-in
 curl -s localhost:8080/translate -H 'Content-Type: application/json' \
      -d '{"text": "Where is the train station?"}'
 curl -s localhost:8080/model      # licence, attribution, catalogue page
@@ -62,8 +62,8 @@ in `/models/ct2/NOTICE`. Request text is never logged.
   (OPUS-MT, Helsinki-NLP, University of Helsinki), sometimes MIT. CC-BY
   requires attribution. Every model page lists the exact licence, the upstream
   model and copy-paste attribution text; `find_model.py --notice` prints it.
-- A few models are marked "licence under review" in the catalogue. Don't rely
-  on those for commercial use until the note is removed.
+- If `find_model.py` prints a "licence note" for a model, don't rely on it for
+  commercial use until the note is removed.
 - See [windytranslate.com/licensing](https://windytranslate.com/licensing).
 
 ## Quality
@@ -74,7 +74,7 @@ scored pair including the weak ones. Method and caveats:
 
 ## Hosted API
 
-A hosted API is in early access, free while in beta:
+A hosted API is planned and not live yet. There is a waitlist at
 [windytranslate.com/api](https://windytranslate.com/api).
 
 ---

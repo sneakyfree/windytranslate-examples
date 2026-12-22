@@ -1,0 +1,99 @@
+"""python3 -m unittest discover -s tests   (standard library only: the model libraries are replaced by stand-ins)"""
+import http.client
+import importlib.util
+import json
+import os
+import sys
+import threading
+import types
+import unittest
+from http.server import ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def row(repo, src, tgt, chrf=None, **kw):
+    return {"task": "translation", "repo": repo, "id": repo, "src": src, "tgt": tgt,
+            "score": {"chrf": chrf} if chrf is not None else None, **kw}
+
+
+class FindModel(unittest.TestCase):
+    def setUp(self):
+        self.fm = load("python/find_model.py", "find_model")
+
+    def repos(self, models, src, tgt):
+        return [m["repo"] for m in self.fm.candidates(models, src, tgt)]
+
+    def test_a_defect_or_a_copy_is_never_offered(self):
+        models = [row("bad", "en", "jap", 90, defect="Not usable"), row("copy", "en", "jap", 80, duplicateOf="good"),
+                  row("good", "en", "jap", 20)]
+        self.assertEqual(self.repos(models, "en", "jap"), ["good"])
+
+    def test_best_score_first_and_unscored_last(self):
+        self.assertEqual(self.repos([row("none", "en", "fr"), row("low", "en", "fr", 10), row("high", "en", "fr", 60)],
+                                    "en", "fr"), ["high", "low", "none"])
+
+    def test_code_case_does_not_matter(self):
+        self.assertEqual(self.repos([row("zh", "de", "ZH", 5)], "DE", "zh"), ["zh"])
+
+
+class Server(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ["MODEL_REPO"] = "Org/model"
+        class Tok:
+            from_pretrained = classmethod(lambda c, *_: c())
+            encode = staticmethod(lambda s: [s]); convert_ids_to_tokens = staticmethod(lambda x: x)
+            convert_tokens_to_ids = staticmethod(lambda x: x)
+            decode = staticmethod(lambda x, skip_special_tokens: f"<{x[0]}>")
+        class Tr:
+            def __init__(self, *a, **k): pass
+            def translate_batch(self, tokens, **k):
+                if any("BOOM" in t[0] for t in tokens): raise RuntimeError("failed on: " + tokens[0][0])
+                return [types.SimpleNamespace(hypotheses=[t]) for t in tokens]
+        sys.modules["ctranslate2"] = types.SimpleNamespace(Translator=Tr)
+        sys.modules["transformers"] = types.SimpleNamespace(AutoTokenizer=Tok)
+        cls.mod = load("server/server.py", "server_example")
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), cls.mod.Handler)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown(); cls.srv.server_close()
+
+    def post(self, body, headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=5)
+        c.putrequest("POST", "/translate")
+        for k, v in (headers or {"Content-Length": str(len(body))}).items():
+            c.putheader(k, v)
+        c.endheaders(); c.send(body)
+        r = c.getresponse(); out = r.status, json.loads(r.read()); c.close()
+        return out
+
+    def test_translates_and_keeps_lines(self):
+        self.assertEqual(self.post(json.dumps({"text": "One. Two.\n\nThree"}).encode()),
+                         (200, {"translation": "<One.> <Two.>\n\n<Three>", "model": "Org/model", "sentences": 3}))
+
+    def test_odd_bodies_are_a_400(self):
+        for body in (b"", b"null", b"[]", b'"x"', b"5", b"{", b"\xff\xfe", b"{}", b'{"text": 5}', b'{"text": " "}'):
+            self.assertEqual(self.post(body)[0], 400, body)
+        self.assertEqual(self.post(b"", {"Content-Length": "-1"})[0], 400)
+        self.assertEqual(self.post(b"", {"Content-Length": "x"})[0], 400)
+
+    def test_a_huge_body_is_refused_unread(self):
+        self.assertEqual(self.post(b"", {"Content-Length": "9999999999"})[0], 413)
+
+    def test_a_model_failure_is_a_500_without_the_text(self):
+        status, body = self.post(b'{"text": "BOOM my secret"}')
+        self.assertEqual((status, body), (500, {"error": "translation failed"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
