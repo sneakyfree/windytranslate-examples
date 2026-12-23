@@ -11,7 +11,7 @@ The owner's gates before any big marketing push, in order: (1) the owner and a f
 
 ## Now
 
-Honest state (2026-11-07): three small examples (find a model, translate locally, self-host with Docker), last changed 2026-10-01. No tests and no CI workflows.
+Honest state (2026-12-23): three small examples (find a model, translate locally, self-host with Docker) with 11 tests, tried on a real Mac and a real Windows 11 laptop.
 
 
 ## Waiting on
@@ -22,7 +22,7 @@ Honest state (2026-11-07): three small examples (find a model, translate locally
 
 ## Branches
 
-Checked 2026-11-07: besides `main`, only this PR's branch (merge, then delete).
+Checked 2026-12-23: only `main` and the branch of the open pull request.
 
 ## Done (last 30 days)
 

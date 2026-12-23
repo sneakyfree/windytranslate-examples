@@ -92,7 +92,7 @@ class Server(unittest.TestCase):
                          (200, {"translation": "<One.> <Two.>\n\n<Three>", "model": "Org/model", "sentences": 3}))
 
     def test_a_title_or_a_date_ends_no_sentence(self):
-        for text, want in [("Dr. Silva is here. Ask her.", 2), ("Am 3. Oktober ist Feiertag.", 1), ("I have 5. He has 6.", 2), ("1. Open it.", 1)]:
+        for text, want in [("Dr. Silva is here. Ask her.", 2), ("Am 3. Oktober ist Feiertag.", 1), ("Der Unterricht fällt ab der 4. Stunde aus.", 1), ("Wir landen am 14. Kannst du uns abholen?", 2), ("I am 5. He is 6.", 2), ("I have 5. He has 6.", 2), ("1. Open it.", 1)]:
             self.assertEqual(self.post(json.dumps({"text": text}).encode())[1]["sentences"], want, text)
 
     def test_a_number_a_time_or_a_link_is_never_cut(self):
