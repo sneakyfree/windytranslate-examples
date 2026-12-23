@@ -36,8 +36,9 @@ def _join_short(parts):
     return out
 
 
+# A comma or colon counts only with a space behind it: "1,083", "10:30" and "https://" stay whole, and so do "1 000" and "5 kg".
 LONGEST = 400  # characters; a model that gets much more in one piece leaves most of it out and does not say so
-CUTS = [re.compile(p) for p in (r"(?<=[;:,，；：、])\s*", r"(?<!\s)\s+(?=(?:and|but|so|because|then|und|aber|dann|weil|et|mais|puis|y|pero|e|mas|porque)\s)", r"(?<!\s)\s+")]
+CUTS = [re.compile(p) for p in (r"(?<=[;:,])\s+|(?<=[，；：、])\s*", r"(?<!\s)\s+(?=(?:and|but|so|because|then|und|aber|dann|weil|et|mais|puis|y|pero|e|mas|porque)\s)", r"(?<![\s\d])\s+(?!\d)")]
 
 
 def _cut_long(part):

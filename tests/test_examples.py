@@ -95,6 +95,16 @@ class Server(unittest.TestCase):
         for text, want in [("Dr. Silva is here. Ask her.", 2), ("Am 3. Oktober ist Feiertag.", 1), ("I have 5. He has 6.", 2), ("1. Open it.", 1)]:
             self.assertEqual(self.post(json.dumps({"text": text}).encode())[1]["sentences"], want, text)
 
+    def test_a_number_a_time_or_a_link_is_never_cut(self):
+        for middle in ("1,083 dollars", "10:30", "3,5 percent", "https://example.com/a,b", "1 000 euros", "5 kg", "+49 30 5550 1237", "12;30"):
+            for before in (380, 395, 400, 405, 420):
+                word = "ab" * 9 + " "
+                text = (word * 60)[:before].strip() + " " + middle + " " + (word * 60)[:before].strip()
+                got = self.mod.split(text)[0]
+                self.assertGreater(len(got), 1)
+                self.assertTrue(any(middle in g for g in got), (middle, got))
+                self.assertEqual(" ".join(got), text)
+
     def test_characters_the_model_does_not_have_are_named(self):
         status, body = self.post(json.dumps({"text": "ana @ home, \u2581€ 5 @"}).encode())
         self.assertEqual((status, body["unreadable"]), (200, ["@", "€"]))
