@@ -13,7 +13,6 @@ The owner's gates before any big marketing push, in order: (1) the owner and a f
 
 Honest state (2026-11-07): three small examples (find a model, translate locally, self-host with Docker), last changed 2026-10-01. No tests and no CI workflows.
 
-- [ ] Rename this repo windytranslate-examples -> windy-translate-examples (repos named like their team): first count every reference to the old name (CI lists, scripts, site links, uptime checks, docs), then rename in a planned batch with a before/after check; GitHub redirects the old URL. · OWNER Windy Translate · ADDED 2026-11-06 · DUE none (PARKED, Wave 1) · STATUS PARKED 2026-11-17: the 2026-11-18 window was cancelled before anything ran; 2026-12-22: waiting on Windy Git for a minute after the WED 12-23 cut (asked 2026-12-22T19:52Z; no GO needed since doctrine 06) · SOURCE owner decision 2026-11-06
 
 ## Waiting on
 
@@ -27,6 +26,7 @@ Checked 2026-11-07: besides `main`, only this PR's branch (merge, then delete).
 
 ## Done (last 30 days)
 
+- [x] STRUCK: Rename this repo windytranslate-examples -> windy-translate-examples (repos named like their team): first count every reference to the old name (CI lists, scripts, site links, uptime checks, docs), then rename in a planned batch with a before/after check; GitHub redirects the old URL. · OWNER Windy Translate · ADDED 2026-11-06 · STRUCK 2026-12-22 · PROOF tracked once, in windy-translate TODO.md; one row a promise · SOURCE owner decision 2026-11-06
 - [x] STRUCK: A public "Windy Translate" tile in the Windy Fly apps (badge: developer) linking to windytranslate.com, the developer side these examples belong to; nothing changes here for it; done when the tile is live · OWNER the Windy Fly app teams · ADDED 2026-11-06 · STRUCK 2026-12-22 · PROOF tracked once, in windy-translate TODO.md; one row a promise · SOURCE owner decision 2026-11-06
 - [x] STRUCK: An example for a hosted Windy Translate API; the hosted developer API does not exist yet · OWNER Windy Translate · ADDED 2026-11-04 · STRUCK 2026-12-22 · PROOF tracked once, in windy-translate TODO.md; one row a promise ("Developer API") · SOURCE TODO.md 2026-11-04
 - [x] Catch-up TODO PR merged to main (the we-are-live line, the gates, the line standard) · OWNER Windy Translate · ADDED 2026-11-06 · DONE 2026-11-07 · PROOF #2 d3588d8f
