@@ -83,6 +83,10 @@ class Server(unittest.TestCase):
         self.assertEqual(self.post(json.dumps({"text": "One. Two.\n\nThree"}).encode()),
                          (200, {"translation": "<One.> <Two.>\n\n<Three>", "model": "Org/model", "sentences": 3}))
 
+    def test_a_title_or_a_date_ends_no_sentence(self):
+        for text, want in [("Dr. Silva is here. Ask her.", 2), ("Am 3. Oktober ist Feiertag.", 1), ("I have 5. He has 6.", 2), ("1. Open it.", 1)]:
+            self.assertEqual(self.post(json.dumps({"text": text}).encode())[1]["sentences"], want, text)
+
     def test_characters_the_model_does_not_have_are_named(self):
         status, body = self.post(json.dumps({"text": "ana @ home, \u2581€ 5 @"}).encode())
         self.assertEqual((status, body["unreadable"]), (200, ["@", "€"]))
