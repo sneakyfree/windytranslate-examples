@@ -23,13 +23,16 @@ from find_model import candidates, load
 SHORT = re.compile(r"(?:^|[\s(\"'«„“¿¡])(?:[Mm]rs?|[Mm]s|[Dd]ra?|[Pp]rof|[Ss]ra?|[Ss]rta|[Ss]t|[Mm]me|[Mm]lle|vs|bzw|ca|[Nn]r|approx|[Ff]ig|[^\W\d_a-zà-ÿ]|(?:[^\W\d_]\.)+[^\W\d_])\.$|^\d{1,3}\.$")
 DAY = re.compile(r"(?:^|\s)\d{1,2}\.$")
 MONTH = re.compile(r"(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b")
+# "ab der 4. Stunde", "im 2. Stock": a number after one of these words and before a noun is German for "fourth", not the end of a sentence.
+ORDINAL = re.compile(r"(?:^|\s)(?:de[rmns]|die|das|am|im|ins|zum|zur|ab|vom|beim|bis|jede[mnrs]?|(?:ihr|sein|mein|unser|ein)(?:e[mnrs]?)?)\s\d{1,2}\.$", re.I)
+NOUN = re.compile(r"(?!(?:Er|Sie|Es|Wir|Ich|Ihr|Das|Der|Die|Dann|Danach|Und|Aber|Danke|Bitte|He|She|It|We|You|They|Then|The|This|That|My|And|But|Ela|Ele|Eles|Eu|Nós|Os|As|Depois|Mas|Il|Elle|Ils|Nous|Vous|Je|Le|La|Les|Mais|Puis)\b)[A-ZÄÖÜ][a-zäöüß]")
 
 
 def _join_short(parts):
     """Pieces cut after "Dr." or "3." are put back together; small models translate "Dr." alone into nonsense."""
     out = []
     for p in parts:
-        if out and (SHORT.search(out[-1]) or DAY.search(out[-1]) and MONTH.match(p)):
+        if out and (SHORT.search(out[-1]) or DAY.search(out[-1]) and MONTH.match(p) or ORDINAL.search(out[-1]) and NOUN.match(p)):
             out[-1] += " " + p
         else:
             out.append(p)
