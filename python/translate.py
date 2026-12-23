@@ -11,19 +11,59 @@ models drop or invent sentences when a whole paragraph is one input.
 import re
 import sys
 
-from transformers import MarianMTModel, MarianTokenizer
+try:
+    from transformers import MarianMTModel, MarianTokenizer
+except ImportError:
+    sys.exit("First install what this needs: pip install -r python/requirements.txt")
 
 from find_model import candidates, load
 
 
+# A full stop that ends no sentence: a title or short form, an initial ("J. Smith"), a list number, a German date ("3. Oktober").
+SHORT = re.compile(r"(?:^|[\s(\"'«„“¿¡])(?:[Mm]rs?|[Mm]s|[Dd]ra?|[Pp]rof|[Ss]ra?|[Ss]rta|[Ss]t|[Mm]me|[Mm]lle|vs|bzw|ca|[Nn]r|approx|[Ff]ig|[^\W\d_a-zà-ÿ]|(?:[^\W\d_]\.)+[^\W\d_])\.$|^\d{1,3}\.$")
+DAY = re.compile(r"(?:^|\s)\d{1,2}\.$")
+MONTH = re.compile(r"(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b")
+
+
+def _join_short(parts):
+    """Pieces cut after "Dr." or "3." are put back together; small models translate "Dr." alone into nonsense."""
+    out = []
+    for p in parts:
+        if out and (SHORT.search(out[-1]) or DAY.search(out[-1]) and MONTH.match(p)):
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return out
+
+
+# A comma or colon counts only with a space behind it: "1,083", "10:30" and "https://" stay whole, and so do "1 000" and "5 kg".
+LONGEST = 400  # characters; a model that gets much more in one piece leaves most of it out and does not say so
+CUTS = [re.compile(p) for p in (r"(?<=[;:,])\s+|(?<=[，；：、])\s*", r"(?<!\s)\s+(?=(?:and|but|so|because|then|und|aber|dann|weil|et|mais|puis|y|pero|e|mas|porque)\s)", r"(?<![\s\d])\s+(?!\d)")]
+
+
+def _cut_long(part):
+    """A sentence over LONGEST is cut near its middle: at a comma, else before "and", else at a space."""
+    if len(part) <= LONGEST:
+        return [part]
+    for cut in CUTS:
+        at = [m for m in cut.finditer(part) if len(part) * 0.2 < m.start() < len(part) * 0.8]
+        if at:
+            m = min(at, key=lambda m: abs(m.start() - len(part) / 2))
+            return _cut_long(part[:m.start()]) + _cut_long(part[m.end():])
+    return [part]
+
+
 def sentences(text):
     """A simple splitter: sentence-ending punctuation followed by a space."""
-    return [s for s in re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", text.strip()) if s.strip()]
+    whole = _join_short([s for s in re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", text.strip()) if s.strip()])
+    return [piece for s in whole for piece in _cut_long(s)]
 
 
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows writes a file in a Western code page: Russian would stop the program
     src, tgt, text = sys.argv[1], sys.argv[2], " ".join(sys.argv[3:])
     found = [m for m in candidates(load(), src, tgt) if m.get("library") == "transformers"]
     if not found:
@@ -48,7 +88,7 @@ def main():
         batch = tok(parts, return_tensors="pt", padding=True)
         out = model.generate(**batch, num_beams=4, max_new_tokens=256)
         print(" ".join(tok.batch_decode(out, skip_special_tokens=True)))
-    print(f"\n[{m['repo']} · {m.get('licence')} · https://windytranslate.com/models/{m['id']}]", file=sys.stderr)
+    print(f"\n[{m['repo']} | {m.get('licence')} | https://windytranslate.com/models/{m['id']}]", file=sys.stderr)
 
 
 if __name__ == "__main__":

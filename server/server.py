@@ -41,11 +41,45 @@ except OSError:
     pass
 
 
+# A full stop that ends no sentence: a title or short form, an initial ("J. Smith"), a list number, a German date ("3. Oktober").
+SHORT = re.compile(r"(?:^|[\s(\"'«„“¿¡])(?:[Mm]rs?|[Mm]s|[Dd]ra?|[Pp]rof|[Ss]ra?|[Ss]rta|[Ss]t|[Mm]me|[Mm]lle|vs|bzw|ca|[Nn]r|approx|[Ff]ig|[^\W\d_a-zà-ÿ]|(?:[^\W\d_]\.)+[^\W\d_])\.$|^\d{1,3}\.$")
+DAY = re.compile(r"(?:^|\s)\d{1,2}\.$")
+MONTH = re.compile(r"(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b")
+
+
+def _join_short(parts):
+    """Pieces cut after "Dr." or "3." are put back together; small models translate "Dr." alone into nonsense."""
+    out = []
+    for p in parts:
+        if out and (SHORT.search(out[-1]) or DAY.search(out[-1]) and MONTH.match(p)):
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return out
+
+
+# A comma or colon counts only with a space behind it: "1,083", "10:30" and "https://" stay whole, and so do "1 000" and "5 kg".
+LONGEST = 400  # characters; a model that gets much more in one piece leaves most of it out and does not say so
+CUTS = [re.compile(p) for p in (r"(?<=[;:,])\s+|(?<=[，；：、])\s*", r"(?<!\s)\s+(?=(?:and|but|so|because|then|und|aber|dann|weil|et|mais|puis|y|pero|e|mas|porque)\s)", r"(?<![\s\d])\s+(?!\d)")]
+
+
+def _cut_long(part):
+    """A sentence over LONGEST is cut near its middle: at a comma, else before "and", else at a space."""
+    if len(part) <= LONGEST:
+        return [part]
+    for cut in CUTS:
+        at = [m for m in cut.finditer(part) if len(part) * 0.2 < m.start() < len(part) * 0.8]
+        if at:
+            m = min(at, key=lambda m: abs(m.start() - len(part) / 2))
+            return _cut_long(part[:m.start()]) + _cut_long(part[m.end():])
+    return [part]
+
+
 def split(text):
     """One sentence per input: small pair models drop or invent sentences when
     given a whole paragraph. Line breaks are kept."""
     lines = text.split("\n")
-    return [[s for s in re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", line.strip()) if s.strip()] for line in lines]
+    return [[piece for s in _join_short([s for s in re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", line.strip()) if s.strip()]) for piece in _cut_long(s)] for line in lines]
 
 
 def unreadable(text):

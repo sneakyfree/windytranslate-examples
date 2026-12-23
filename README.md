@@ -18,6 +18,8 @@ The weights are on Hugging Face under
 python3 python/find_model.py en de
 ```
 
+On Windows, type `python` instead of `python3` here and below (`python3` only opens the Microsoft Store there).
+
 ```
 WindyTranslate/translate-en-de
   English to German

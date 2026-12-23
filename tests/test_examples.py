@@ -44,6 +44,14 @@ class FindModel(unittest.TestCase):
         self.assertEqual(self.repos([row("zh", "de", "ZH", 5)], "DE", "zh"), ["zh"])
 
 
+class Translate(unittest.TestCase):
+    def test_without_the_libraries_it_says_what_to_install(self):
+        import subprocess
+        code = "import sys; sys.modules['transformers'] = None; sys.path.insert(0, 'python'); sys.argv = ['x', 'en', 'fr', 'hi']; import translate"
+        p = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True)
+        self.assertEqual((p.returncode, p.stderr.strip()), (1, "First install what this needs: pip install -r python/requirements.txt"))
+
+
 class Server(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -82,6 +90,20 @@ class Server(unittest.TestCase):
     def test_translates_and_keeps_lines(self):
         self.assertEqual(self.post(json.dumps({"text": "One. Two.\n\nThree"}).encode()),
                          (200, {"translation": "<One.> <Two.>\n\n<Three>", "model": "Org/model", "sentences": 3}))
+
+    def test_a_title_or_a_date_ends_no_sentence(self):
+        for text, want in [("Dr. Silva is here. Ask her.", 2), ("Am 3. Oktober ist Feiertag.", 1), ("I have 5. He has 6.", 2), ("1. Open it.", 1)]:
+            self.assertEqual(self.post(json.dumps({"text": text}).encode())[1]["sentences"], want, text)
+
+    def test_a_number_a_time_or_a_link_is_never_cut(self):
+        for middle in ("1,083 dollars", "10:30", "3,5 percent", "https://example.com/a,b", "1 000 euros", "5 kg", "+49 30 5550 1237", "12;30"):
+            for before in (380, 395, 400, 405, 420):
+                word = "ab" * 9 + " "
+                text = (word * 60)[:before].strip() + " " + middle + " " + (word * 60)[:before].strip()
+                got = self.mod.split(text)[0]
+                self.assertGreater(len(got), 1)
+                self.assertTrue(any(middle in g for g in got), (middle, got))
+                self.assertEqual(" ".join(got), text)
 
     def test_characters_the_model_does_not_have_are_named(self):
         status, body = self.post(json.dumps({"text": "ana @ home, \u2581€ 5 @"}).encode())
