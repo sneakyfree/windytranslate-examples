@@ -51,7 +51,9 @@ class Server(unittest.TestCase):
         class Tok:
             from_pretrained = classmethod(lambda c, *_: c())
             encode = staticmethod(lambda s: [s]); convert_ids_to_tokens = staticmethod(lambda x: x)
-            convert_tokens_to_ids = staticmethod(lambda x: x)
+            convert_tokens_to_ids = staticmethod(lambda x: "?" if x in ("@", "\u2581€") else x)
+            unk_token_id = "?"
+            tokenize = staticmethod(lambda s: s.split())
             decode = staticmethod(lambda x, skip_special_tokens: f"<{x[0]}>")
         class Tr:
             def __init__(self, *a, **k): pass
@@ -80,6 +82,10 @@ class Server(unittest.TestCase):
     def test_translates_and_keeps_lines(self):
         self.assertEqual(self.post(json.dumps({"text": "One. Two.\n\nThree"}).encode()),
                          (200, {"translation": "<One.> <Two.>\n\n<Three>", "model": "Org/model", "sentences": 3}))
+
+    def test_characters_the_model_does_not_have_are_named(self):
+        status, body = self.post(json.dumps({"text": "ana @ home, \u2581€ 5 @"}).encode())
+        self.assertEqual((status, body["unreadable"]), (200, ["@", "€"]))
 
     def test_odd_bodies_are_a_400(self):
         for body in (b"", b"null", b"[]", b'"x"', b"5", b"{", b"\xff\xfe", b"{}", b'{"text": 5}', b'{"text": " "}'):

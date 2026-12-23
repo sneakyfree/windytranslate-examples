@@ -41,6 +41,10 @@ def main():
         if not parts:
             print()
             continue
+        # Many models have no "@", "€" or emoji: those characters are missing or wrong in the translation.
+        lost = [t.replace("\u2581", "") for p in parts for t in tok.tokenize(p) if tok.convert_tokens_to_ids(t) == tok.unk_token_id]
+        if lost:
+            print(f"[this model cannot read: {' '.join(dict.fromkeys(lost))}. Check the translation.]", file=sys.stderr)
         batch = tok(parts, return_tensors="pt", padding=True)
         out = model.generate(**batch, num_beams=4, max_new_tokens=256)
         print(" ".join(tok.batch_decode(out, skip_special_tokens=True)))

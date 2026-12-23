@@ -41,6 +41,9 @@ Text is split into sentences before translation. Small pair models drop or
 invent sentences when given a whole paragraph as one input, so don't skip this
 step in your own code.
 
+Some models have no `@`, `€`, `£`, `=` or emoji, so an e-mail address or a price can come back wrong. The script and the
+server below name such characters (`"unreadable"` in the answer); put those parts back yourself.
+
 ## 3. Self-host a model behind HTTP (Docker, CPU)
 
 ```bash

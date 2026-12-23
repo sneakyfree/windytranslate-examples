@@ -5,6 +5,8 @@ CTranslate2 (int8) for speed, the model's own tokenizer, standard-library HTTP.
 Your text never leaves the machine.
 
   POST /translate   {"text": "..."}  ->  {"translation": "...", "model": "...", "sentences": n}
+                    plus "unreadable": ["@", ...] when the text has characters this model does not have (often @, €, emoji):
+                    they are missing or wrong in the translation
   GET  /model       licence, attribution and catalogue page of the served model
   GET  /health      {"status": "ok"}
 
@@ -44,6 +46,12 @@ def split(text):
     given a whole paragraph. Line breaks are kept."""
     lines = text.split("\n")
     return [[s for s in re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", line.strip()) if s.strip()] for line in lines]
+
+
+def unreadable(text):
+    """The pieces of the text that are not in the model's vocabulary, each once."""
+    pieces = [t for t in tokenizer.tokenize(text) if tokenizer.convert_tokens_to_ids(t) == tokenizer.unk_token_id]
+    return list(dict.fromkeys(t.replace("\u2581", "") for t in pieces))
 
 
 def translate(text):
@@ -93,10 +101,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": f"send JSON {{\"text\": \"...\"}} with 1-{MAX_CHARS} characters"})
         try:
             out, n = translate(text)
+            lost = unreadable(text)
         except Exception as e:  # the type only: a message can quote the text
             print(f"translate failed: {type(e).__name__}", flush=True)
             return self._send(500, {"error": "translation failed"})
-        self._send(200, {"translation": out, "model": REPO, "sentences": n})
+        self._send(200, {"translation": out, "model": REPO, "sentences": n, **({"unreadable": lost} if lost else {})})
 
     def log_message(self, fmt, *args):  # no request text in logs
         pass
