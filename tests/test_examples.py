@@ -44,6 +44,14 @@ class FindModel(unittest.TestCase):
         self.assertEqual(self.repos([row("zh", "de", "ZH", 5)], "DE", "zh"), ["zh"])
 
 
+class Translate(unittest.TestCase):
+    def test_without_the_libraries_it_says_what_to_install(self):
+        import subprocess
+        code = "import sys; sys.modules['transformers'] = None; sys.path.insert(0, 'python'); sys.argv = ['x', 'en', 'fr', 'hi']; import translate"
+        p = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True)
+        self.assertEqual((p.returncode, p.stderr.strip()), (1, "First install what this needs: pip install -r python/requirements.txt"))
+
+
 class Server(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

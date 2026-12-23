@@ -11,7 +11,10 @@ models drop or invent sentences when a whole paragraph is one input.
 import re
 import sys
 
-from transformers import MarianMTModel, MarianTokenizer
+try:
+    from transformers import MarianMTModel, MarianTokenizer
+except ImportError:
+    sys.exit("First install what this needs: pip install -r python/requirements.txt")
 
 from find_model import candidates, load
 
@@ -33,9 +36,26 @@ def _join_short(parts):
     return out
 
 
+LONGEST = 400  # characters; a model that gets much more in one piece leaves most of it out and does not say so
+CUTS = [re.compile(p) for p in (r"(?<=[;:,，；：、])\s*", r"(?<!\s)\s+(?=(?:and|but|so|because|then|und|aber|dann|weil|et|mais|puis|y|pero|e|mas|porque)\s)", r"(?<!\s)\s+")]
+
+
+def _cut_long(part):
+    """A sentence over LONGEST is cut near its middle: at a comma, else before "and", else at a space."""
+    if len(part) <= LONGEST:
+        return [part]
+    for cut in CUTS:
+        at = [m for m in cut.finditer(part) if len(part) * 0.2 < m.start() < len(part) * 0.8]
+        if at:
+            m = min(at, key=lambda m: abs(m.start() - len(part) / 2))
+            return _cut_long(part[:m.start()]) + _cut_long(part[m.end():])
+    return [part]
+
+
 def sentences(text):
     """A simple splitter: sentence-ending punctuation followed by a space."""
-    return _join_short([s for s in re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", text.strip()) if s.strip()])
+    whole = _join_short([s for s in re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", text.strip()) if s.strip()])
+    return [piece for s in whole for piece in _cut_long(s)]
 
 
 def main():
@@ -67,7 +87,7 @@ def main():
         batch = tok(parts, return_tensors="pt", padding=True)
         out = model.generate(**batch, num_beams=4, max_new_tokens=256)
         print(" ".join(tok.batch_decode(out, skip_special_tokens=True)))
-    print(f"\n[{m['repo']} · {m.get('licence')} · https://windytranslate.com/models/{m['id']}]", file=sys.stderr)
+    print(f"\n[{m['repo']} | {m.get('licence')} | https://windytranslate.com/models/{m['id']}]", file=sys.stderr)
 
 
 if __name__ == "__main__":
